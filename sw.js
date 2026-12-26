@@ -1,6 +1,6 @@
 // Opens the app from the saved copy (works offline), then refreshes that copy
 // in the background so changes show up the next time the app is opened.
-const CACHE = 'swolemates-v6';
+const CACHE = 'swolemates-v7';
 const FILES = ['./', 'index.html', 'style.css', 'exercises.js', 'plan.js', 'fun.js', 'app.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

@@ -77,8 +77,8 @@ const trained = p => new Set(p.sessions.map(s => dayStart(s.start)));
 
 // A week counts if you trained as many days as you planned, on any days. Rest days never hurt a streak,
 // and the streak only ends once a week is over. Paused weeks can't end it.
-function streak(p, now = Date.now()) {
-  const days = trained(p), first = Math.min(p.joined, ...days), thisWeek = weekStart(now);
+function streak(p, at = now()) {
+  const days = trained(p), first = Math.min(p.joined, ...days), thisWeek = weekStart(at);
   let count = 0, top = 0, info;
   for (let w = weekStart(first); w <= thisWeek; w = dayStart(w, 7)) {
     const end = dayStart(w, 7), plan = (p.plan.filter(x => x.from < end).at(-1) || p.plan[0])?.days || [];
@@ -92,9 +92,9 @@ function streak(p, now = Date.now()) {
   }
   return { count, top, ...info };
 }
-function nextDay(p, now = Date.now()) {
-  const days = planDays(p), done = trained(p).has(dayStart(now));
-  for (let i = done ? 1 : 0; i < 8; i++) if (days.includes(new Date(dayStart(now, i)).getDay())) return i;
+function nextDay(p, at = now()) {
+  const days = planDays(p), done = trained(p).has(dayStart(at));
+  for (let i = done ? 1 : 0; i < 8; i++) if (days.includes(new Date(dayStart(at, i)).getDay())) return i;
   return null;
 }
 function dayAdvice(days) {
@@ -107,7 +107,7 @@ function dayAdvice(days) {
 }
 function calendarFile(p) {
   const pad = n => String(n).padStart(2, '0'), [h, m] = p.time.split(':');
-  const days = planDays(p), at = new Date();
+  const days = planDays(p), at = new Date(now());
   while (!days.includes(at.getDay())) at.setDate(at.getDate() + 1);
   const stamp = new Date().toISOString().replace(/[-:]|\.\d+/g, '');
   return ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//Swolemates//EN', 'BEGIN:VEVENT', `UID:swolemates-${p.id}-${stamp}`, `DTSTAMP:${stamp}`,

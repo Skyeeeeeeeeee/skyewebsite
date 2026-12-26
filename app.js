@@ -6,6 +6,11 @@ const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const plural = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
 
+// Test mode works on its own copy of everything, with a clock you can skip forward. Real data is never touched.
+const TEST_KEY = 'swolemates-test', CLOCK_KEY = 'swolemates-test-clock';
+let skip = localStorage.getItem(CLOCK_KEY); // ms skipped ahead, or null when not testing
+const testing = () => skip !== null;
+const now = () => Date.now() + (+skip || 0);
 let db = load();
 let tab = 'workout';
 let draft = null;       // routine being edited
@@ -15,10 +20,10 @@ let step = 0;           // page of the intro
 let days = null;        // days being picked
 
 function load() {
-  try { return clean(JSON.parse(localStorage.getItem(KEY))); } catch { return { people: [], current: null }; }
+  try { return clean(JSON.parse(localStorage.getItem(testing() ? TEST_KEY : KEY))); } catch { return { people: [], current: null }; }
 }
 function save() {
-  try { localStorage.setItem(KEY, JSON.stringify(db)); }
+  try { localStorage.setItem(testing() ? TEST_KEY : KEY, JSON.stringify(db)); }
   catch { toast('Couldn’t save. Your phone’s storage may be full.'); }
 }
 // Checks the shape of saved or imported data; throws if it isn't ours.
@@ -29,7 +34,7 @@ function clean(d) {
   const work = s => ({ id: String(s.id), name: String(s.name), start: +s.start || 0, end: +s.end || 0, restEnd: +s.restEnd || 0,
     items: s.items.map(i => ({ ex: String(i.ex), sets: sets(i.sets), found: i.found == null ? null : +i.found || 0, find: i.find ? { w: num(i.find.w), tries: +i.find.tries || 0 } : null, n: +i.n || 3, lo: +i.lo || 8, hi: +i.hi || 12 })) });
   const people = d.people.filter(p => Object.hasOwn(NAMES, p.id)).map(p => ({
-    id: p.id, unit: p.unit === 'lb' ? 'lb' : 'kg', rest: +p.rest || 90, ready: !!p.ready, joined: +p.joined || Date.now(),
+    id: p.id, unit: p.unit === 'lb' ? 'lb' : 'kg', rest: +p.rest || 90, ready: !!p.ready, joined: +p.joined || now(),
     time: /^\d\d:\d\d$/.test(p.time) ? p.time : '17:00', paused: (p.paused || []).map(Number),
     plan: (p.plan || []).map(x => ({ from: +x.from || 0, days: x.days.map(Number).filter(d => d >= 0 && d < 7) })),
     custom: p.custom.map(c => ({ id: String(c.id), name: String(c.name), group: 'Your own', type: ['body', 'time'].includes(c.type) ? c.type : 'weight', tip: '' })),
@@ -73,6 +78,8 @@ function ask(title, text, yes, fn) {
 function render() {
   const p = me();
   document.body.classList.toggle('who-screen', !p);
+  $('#testbar').hidden = !testing();
+  if (testing()) $('#testbar b').textContent = 'Test mode: ' + date(now());
   $('#tabs').hidden = !p || !!draft || !p.ready;
   if (!p) { $('#view').innerHTML = whoAreYou(); return drawRest(); }
   $('#tabs').innerHTML = [['workout', 'Workout'], ['progress', 'Progress'], ['history', 'History'], ['guide', 'Guide']]
@@ -87,7 +94,8 @@ function whoAreYou() {
   return `<h1 class="shout">WHO<br>R U?</h1><div class="pickme">${Object.entries(NAMES).map(([id, n]) => `<button data-do="i-am" data-id="${id}">${face(id, 'normal')}<b>${n}</b></button>`).join('')}</div>
   ${Object.keys(faces).length ? '' : '<div class="card stack"><h2>These aren’t our real faces</h2><p class="mute">Add the private faces file once and it stays on this phone.</p><button class="btn main wide" data-do="add-faces">Add our faces</button></div>'}
   ${installed ? '' : `<div class="card"><h2>Add it to your phone first</h2><p class="mute"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.<br><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen.<br>Then open it from the new icon so everything saves there.</p></div>`}
-  ${db.people.length ? '' : '<button class="btn wide" data-do="import">I have a backup file</button>'}`;
+  ${testing() ? '' : '<button class="btn wide" data-do="test-on">Just testing? Use test mode</button>'}
+  ${db.people.length ? '' : '<button class="btn wide" style="margin-top:10px" data-do="import">I have a backup file</button>'}`;
 }
 
 // ---------- First time ----------
@@ -119,7 +127,7 @@ function guide() {
 }
 
 function weekCard() {
-  const p = me(), s = streak(p), done = trained(p), plan = planDays(p), today = dayStart(Date.now()), left = s.goal - s.did;
+  const p = me(), s = streak(p), done = trained(p), plan = planDays(p), today = dayStart(now()), left = s.goal - s.did;
   const msg = s.paused ? 'This week is paused. Your streak is safe.' : left > 0 ? `${left} more by Sunday to keep it going.` : s.did ? 'Week complete. Legend.' : 'Your streak starts with your first workout.';
   return `<section class="card"><div class="row"><div><p class="big">${s.count}</p><p class="mute">workout streak${s.top > s.count ? `, best ${s.top}` : ''}</p></div><button class="link" data-do="schedule">Change days</button></div>
     <div class="week">${DAYS.map(([d, n], i) => { const t = dayStart(s.week, i), did = done.has(t), on = plan.includes(d);
@@ -131,16 +139,16 @@ function home() {
   const p = me(), last = p.sessions.at(-1);
   const i = last ? p.routines.findIndex(r => r.name === last.name) : -1;
   const next = p.routines[(i + 1) % p.routines.length];
-  const ago = last ? (Date.now() - last.start) / 864e5 : 0, kind = !last ? 'first' : ago > 4 ? 'late' : 'hello';
-  const n = nextDay(p), doneToday = trained(p).has(dayStart(Date.now()));
-  const when = n === 0 ? 'Gym day!' : `${doneToday ? 'Done for today' : 'Rest day'}. Next: ${n === null ? 'pick your days' : n === 1 ? 'tomorrow' : LONG[new Date(dayStart(Date.now(), n)).getDay()]}`;
+  const ago = last ? (now() - last.start) / 864e5 : 0, kind = !last ? 'first' : ago > 4 ? 'late' : 'hello';
+  const n = nextDay(p), doneToday = trained(p).has(dayStart(now()));
+  const when = n === 0 ? 'Gym day!' : `${doneToday ? 'Done for today' : 'Rest day'}. Next: ${n === null ? 'pick your days' : n === 1 ? 'tomorrow' : LONG[new Date(dayStart(now(), n)).getDay()]}`;
   const card = r => { const fresh = r.items.filter(x => !past(x.ex).length).length;
     return `<section class="card"><div class="row"><h2>${esc(r.name)}</h2><button class="link" data-do="edit" data-id="${esc(r.id)}" aria-label="Edit ${esc(r.name)}">Edit</button></div>
     ${r === next && p.routines.length > 1 ? '<p class="mute">Up next</p>' : ''}
     <ul class="exlist">${r.items.map(x => `<li>${esc(ex(x.ex).name)}</li>`).join('')}</ul>
     ${fresh ? `<p class="hint">We’ll find your level for ${plural(fresh, 'exercise')} in this one.</p>` : ''}
     <button class="btn wide ${r === next && n === 0 ? 'main' : ''}" data-do="start" data-id="${esc(r.id)}">Start ${esc(r.name)}</button></section>`; };
-  return header('Workout', when) + says(other(p.id), kind === 'late' ? 'stop' : 'happy', line(kind, p.id, (new Date().getDate() % 7) / 7)) + weekCard() +
+  return header('Workout', when) + says(other(p.id), kind === 'late' ? 'stop' : 'happy', line(kind, p.id, (new Date(now()).getDate() % 7) / 7)) + weekCard() +
     (next ? card(next) : '') + p.routines.filter(r => r !== next).map(card).join('') +
     '<button class="btn wide" data-do="edit" data-id="">Make a new routine</button>';
 }
@@ -235,6 +243,7 @@ function settings() {
   <button class="btn wide" data-do="schedule">Gym days and reminders</button>
   <label>Weights in<select id="set-unit"><option value="kg" ${p.unit === 'kg' ? 'selected' : ''}>Kilograms (kg)</option><option value="lb" ${p.unit === 'lb' ? 'selected' : ''}>Pounds (lb)</option></select></label>
   <label>Rest between sets<select id="set-rest">${[...new Set([30, 60, 90, 120, 180, p.rest])].sort((a, b) => a - b).map(s => `<option value="${s}" ${p.rest === s ? 'selected' : ''}>${s} seconds</option>`).join('')}</select></label>
+  <h3>Testing</h3>${testing() ? '<button class="btn wide" data-do="test-menu">Try the funny stuff</button>' : '<p class="mute">Try anything on a copy of your data. Your real workouts and streak stay safe.</p><button class="btn wide" data-do="test-on">Turn on test mode</button>'}
   <h3>Faces</h3><p class="mute">${Object.keys(faces).length ? 'Our faces are on this phone. They aren’t part of backups, so keep the faces file.' : 'Add the private faces file. It stays on this phone.'}</p>
   <button class="btn wide" data-do="add-faces">${Object.keys(faces).length ? 'Replace our faces' : 'Add our faces'}</button>
   <h3>Backup</h3><p class="mute">Workouts are saved only on this phone. Save a backup now and then so you can’t lose them. If you’re both on this phone, it includes you both.</p>
@@ -255,7 +264,7 @@ function saveDays() {
   if (!days.length) { toast('Pick at least one day.'); return false; }
   const p = me(), t = $('#gym-time')?.value;
   if (t) p.time = t;
-  if (String([...days].sort()) !== String([...planDays(p)].sort())) p.plan.push({ from: Date.now(), days: [...days] });
+  if (String([...days].sort()) !== String([...planDays(p)].sort())) p.plan.push({ from: now(), days: [...days] });
   save(); return true;
 }
 
@@ -275,7 +284,7 @@ function results(q) {
 // ---------- Rest timer ----------
 let audio, wake;
 function startRest() {
-  me().active.restEnd = Date.now() + me().rest * 1000;
+  me().active.restEnd = now() + me().rest * 1000;
   try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {}
   keepAwake();
 }
@@ -296,7 +305,7 @@ function beep() {
 function drawRest() {
   const a = me()?.active, box = $('#rest');
   if (!a?.restEnd) { box.hidden = true; return; }
-  const left = Math.ceil((a.restEnd - Date.now()) / 1000);
+  const left = Math.ceil((a.restEnd - now()) / 1000);
   if (left <= 0) {
     // Stay quiet if the rest ended long ago, e.g. the app was closed.
     if (left > -10) { beep(); toast('Rest is over. Next set!'); phoenix('restOver'); }
@@ -328,7 +337,7 @@ function finish() {
   if (!items.length) return toast('Tick off at least one set first.');
   const done = () => {
     const prs = items.filter(i => { const old = past(i.ex), t = ex(i.ex).type; return old.length && best(i.sets, t) > Math.max(...old.map(o => best(o.sets, t))); });
-    p.sessions.push({ ...a, items, end: Date.now(), restEnd: 0 });
+    p.sessions.push({ ...a, items, end: now(), restEnd: 0 });
     p.active = null; tab = 'workout'; letSleep(); save(); render(); scrollTo(0, 0);
     const run = streak(p).count, ups = items.filter(i => i.found == null && ex(i.ex).type === 'weight').map(i => [i, prescribe(i)]).filter(([, x]) => x?.up);
     const names = [...new Set(prs.map(i => esc(ex(i.ex).name)))].join(', ');
@@ -358,11 +367,36 @@ function pickFile(use, wrong) {
   f.click();
 }
 
+function setTest(on) {
+  letSleep();
+  $('#rest').hidden = true;
+  if ($('#dialog').open) closeDialog();
+  if (on) { localStorage.setItem(TEST_KEY, JSON.stringify(db)); skip = '0'; localStorage.setItem(CLOCK_KEY, skip); }
+  else { localStorage.removeItem(CLOCK_KEY); localStorage.removeItem(TEST_KEY); skip = null; }
+  db = load(); draft = null; days = null; step = 0; tab = 'workout';
+  render(); scrollTo(0, 0);
+  toast(on ? 'Test mode on. Go wild.' : 'Back to your real workouts.');
+}
+const TRY = {
+  'Phoenix pops up': () => phoenix('peek'),
+  'Your swolemate pops up': () => peek(other(me().id), 'happy', line('peek', me().id)),
+  'Personal best face rain': () => faceRain(me().id),
+  'Rest timer, last 12 seconds': () => {
+    if (!me().active) return toast('Start a workout first, then try this one.');
+    me().active.restEnd = now() + 12000; save(); drawRest();
+  },
+  'Rest is over': () => { beep(); toast('Rest is over. Next set!'); phoenix('restOver'); },
+};
 const actions = {
+  'test-on': () => setTest(true),
+  'test-off': () => setTest(false),
+  'test-day': () => { skip = String(dayStart(now(), 1) - dayStart(now()) + +skip); localStorage.setItem(CLOCK_KEY, skip); if (me()?.active) me().active.restEnd = 0; save(); render(); },
+  'test-menu': () => me() ? openDialog(`<div class="stack"><div class="row"><h2>Try the funny stuff</h2><button class="link" data-do="close">Close</button></div>${Object.keys(TRY).map(n => `<button class="btn wide" data-do="try" data-id="${n}">${n}</button>`).join('')}</div>`) : toast('Pick who you are first.'),
+  try: d => { closeDialog(); try { audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume(); } catch {} TRY[d.id](); },
   'intro-next': () => {
     if (step === 1 && !days.length) return toast('Pick at least one day.');
     if (step < 2) step++;
-    else { const p = me(); p.joined = Date.now(); p.plan = [{ from: p.joined, days: [...days] }]; p.ready = true; save(); }
+    else { const p = me(); p.joined = now(); p.plan = [{ from: p.joined, days: [...days] }]; p.ready = true; save(); }
     render(); scrollTo(0, 0);
   },
   'intro-back': () => { if (step) { step--; render(); scrollTo(0, 0); } else actions.switch(); },
@@ -379,7 +413,7 @@ const actions = {
     closeDialog(); render();
     await sendFile(new File([calendarFile(me())], 'swolemates.ics', { type: 'text/calendar' }));
   },
-  pause: () => { const p = me(), w = weekStart(Date.now()); p.paused = p.paused.includes(w) ? p.paused.filter(x => x !== w) : [...p.paused, w]; save(); closeDialog(); render(); },
+  pause: () => { const p = me(), w = weekStart(now()); p.paused = p.paused.includes(w) ? p.paused.filter(x => x !== w) : [...p.paused, w]; save(); closeDialog(); render(); },
   feel: d => {
     const it = me().active.items[d.i];
     if (it.find.w === '') return toast('Type the weight you used first.');
@@ -398,7 +432,7 @@ const actions = {
   settings,
   start: d => {
     const r = me().routines.find(x => x.id === d.id);
-    me().active = { id: uid(), name: r.name, start: Date.now(), end: 0, restEnd: 0, items: r.items.map(newItem) };
+    me().active = { id: uid(), name: r.name, start: now(), end: 0, restEnd: 0, items: r.items.map(newItem) };
     save(); render(); scrollTo(0, 0); phoenix('start');
   },
   tick: d => {
@@ -444,7 +478,7 @@ const actions = {
   'delete-routine': () => ask('Delete this routine?', 'Workouts you’ve already done stay in your history.', 'Delete', () => { me().routines = me().routines.filter(r => r.id !== draft.id); draft = null; save(); render(); }),
   'delete-session': d => ask('Delete this workout?', 'This can’t be undone.', 'Delete', () => { me().sessions = me().sessions.filter(s => s.id !== d.id); save(); render(); }),
   'i-am': d => {
-    if (!db.people.some(p => p.id === d.id)) db.people.push({ id: d.id, unit: 'lb', rest: 90, custom: [], sessions: [], active: null, ready: false, joined: Date.now(), time: '17:00', paused: [], plan: [],
+    if (!db.people.some(p => p.id === d.id)) db.people.push({ id: d.id, unit: 'lb', rest: 90, custom: [], sessions: [], active: null, ready: false, joined: now(), time: '17:00', paused: [], plan: [],
       routines: STARTER_ROUTINES.map(([n, items]) => ({ id: uid(), name: n, items: items.map(([id, sets, lo, hi]) => ({ ex: id, n: sets, lo, hi })) })) });
     db.current = d.id; tab = 'workout'; step = 0; days = null;
     navigator.storage?.persist?.().catch(() => {});
@@ -462,6 +496,7 @@ const actions = {
     db.people = db.people.filter(p => p.id !== db.current); db.current = null; draft = null; tab = 'workout'; letSleep(); save(); render();
   }),
   export: async () => {
+    if (testing()) return toast('Leave test mode first, so you back up your real workouts.');
     const name = `swolemates-backup-${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify(db);
     const file = new File([text], name, { type: 'application/json' });
     await sendFile(file);

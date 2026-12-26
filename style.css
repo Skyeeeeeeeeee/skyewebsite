@@ -107,4 +107,7 @@ svg .hit{fill:transparent;cursor:pointer}
 ol{margin:0;padding-left:22px}li+li{margin-top:4px}
 #tabs button{font-size:.92rem;padding:0 4px}
 .party .says{text-align:left;margin:4px 0}
+#testbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;gap:6px;padding:calc(6px + env(safe-area-inset-top)) 12px 6px;background:var(--done-bg);font-size:.85rem}
+#testbar b{flex:1;min-width:0}#testbar button{min-height:44px;padding:0 10px;border-radius:10px;font-weight:700;background:#ffffff1f}
+#testbar:not([hidden])+main{padding-top:18px}#toast{z-index:3}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
