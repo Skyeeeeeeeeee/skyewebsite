@@ -28,6 +28,6 @@ const EXERCISES = [
 
 // [exercise, sets, lowest reps, highest reps]
 const STARTER_ROUTINES = [
-  ['Full body A', [['goblet-squat', 3, 8, 12], ['chest-press', 3, 8, 12], ['cable-row', 3, 8, 12], ['plank', 3, 20, 40]]],
-  ['Full body B', [['leg-press', 3, 8, 12], ['shoulder-press', 3, 8, 12], ['lat-pulldown', 3, 8, 12], ['rdl', 3, 8, 12]]],
+  ['Full body A', [['goblet-squat', 3, 8, 12], ['chest-press', 3, 8, 12], ['cable-row', 3, 8, 12], ['leg-curl', 3, 8, 12], ['bicep-curl', 2, 8, 12], ['plank', 3, 20, 40]]],
+  ['Full body B', [['leg-press', 3, 8, 12], ['shoulder-press', 3, 8, 12], ['lat-pulldown', 3, 8, 12], ['rdl', 3, 8, 12], ['tricep-pushdown', 2, 8, 12], ['dead-bug', 3, 8, 12]]],
 ];

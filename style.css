@@ -86,4 +86,22 @@ svg .hit{fill:transparent;cursor:pointer}
 @keyframes bop{from{transform:rotate(-7deg)}to{transform:translateY(-8px) rotate(7deg)}}
 @keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
 @keyframes peek{0%,100%{transform:translateX(110%)}15%,85%{transform:none}}
+.introh{font-size:2.9rem;color:var(--accent);margin:4px 0 20px}
+.days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
+.days button{min-height:52px;border-radius:12px;background:var(--field);font-weight:700;font-size:.85rem;padding:0}
+.days button[aria-pressed=true]{background:var(--accent);color:var(--on-accent)}
+.week{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:14px 0 10px;text-align:center}
+.week span{display:block;font-size:.8rem;color:var(--mute);margin-bottom:4px}
+.week i{display:block;width:100%;max-width:42px;aspect-ratio:1;margin:auto;border-radius:50%;background:var(--field)}
+.week .on i{background:none;border:2px dashed var(--accent)}
+.week i:has(.face){border:0;background:none}
+.week .today span{color:var(--accent);font-weight:800}
+.week .face{width:116%;height:116%;margin:-8%;max-width:none}
+.findh{font-size:1.3rem;font-weight:800;letter-spacing:-.02em;color:var(--accent);margin:14px 0 6px}
+.feels{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.feels .btn{padding:12px 8px;line-height:1.25}.feels span{display:block;font-weight:400;font-size:.8rem;margin-top:3px}
+.streak{font-size:1.2rem;font-weight:800}
+.qa{padding-block:6px}.qa details{margin:0;padding:6px 0}.qa details+details{border-top:1px solid var(--line)}.qa summary{font-size:1rem;color:var(--ink)}.qa p{padding-bottom:8px;color:var(--mute)}
+ol{margin:0;padding-left:22px}li+li{margin-top:4px}
+#tabs button{font-size:.92rem;padding:0 4px}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
