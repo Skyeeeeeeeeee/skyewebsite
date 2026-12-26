@@ -1,0 +1,16 @@
+{
+  "name": "Swolemates",
+  "short_name": "Swolemates",
+  "description": "A simple gym tracker for you and your gym partner.",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#262422",
+  "theme_color": "#262422",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}
