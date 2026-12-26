@@ -26,13 +26,13 @@ function clean(d) {
   const sets = a => a.map(s => ({ w: num(s.w), r: num(s.r), done: !!s.done }));
   const work = s => ({ id: String(s.id), name: String(s.name), start: +s.start || 0, end: +s.end || 0, restEnd: +s.restEnd || 0,
     items: s.items.map(i => ({ ex: String(i.ex), sets: sets(i.sets), n: +i.n || 3, lo: +i.lo || 8, hi: +i.hi || 12 })) });
-  const people = d.people.map(p => ({
-    id: String(p.id), name: String(p.name), unit: p.unit === 'lb' ? 'lb' : 'kg', rest: +p.rest || 90,
+  const people = d.people.filter(p => Object.hasOwn(NAMES, p.id)).map(p => ({
+    id: p.id, unit: p.unit === 'lb' ? 'lb' : 'kg', rest: +p.rest || 90,
     custom: p.custom.map(c => ({ id: String(c.id), name: String(c.name), group: 'Your own', type: ['body', 'time'].includes(c.type) ? c.type : 'weight', tip: '' })),
     routines: p.routines.map(r => ({ id: String(r.id), name: String(r.name), items: r.items.map(i => ({ ex: String(i.ex), n: +i.n || 3, lo: +i.lo || 8, hi: +i.hi || 12 })) })),
     sessions: p.sessions.map(work), active: p.active ? work(p.active) : null,
   }));
-  return { people, current: people.some(p => p.id === d.current) ? d.current : people[0]?.id ?? null };
+  return { people, current: people.some(p => p.id === d.current) ? d.current : null };
 }
 
 const me = () => db.people.find(p => p.id === db.current);
@@ -68,33 +68,31 @@ function ask(title, text, yes, fn) {
 // ---------- Screens ----------
 function render() {
   const p = me();
+  document.body.classList.toggle('who-screen', !p);
   $('#tabs').hidden = !p || !!draft;
-  if (!p) { $('#view').innerHTML = welcome(); return drawRest(); }
+  if (!p) { $('#view').innerHTML = whoAreYou(); return drawRest(); }
   $('#tabs').innerHTML = [['workout', 'Workout'], ['progress', 'Progress'], ['history', 'History']]
     .map(([id, n]) => `<button data-do="tab" data-id="${id}" ${tab === id ? 'aria-current="page"' : ''}>${n}</button>`).join('');
   $('#view').innerHTML = draft ? editor() : tab === 'progress' ? progress() : tab === 'history' ? history() : p.active ? workout() : home();
   drawRest();
 }
-const header = (title, sub = '') => `<header class="top"><div><h1>${esc(title)}</h1>${sub && `<p class="mute">${esc(sub)}</p>`}</div><button class="who" data-do="settings" aria-label="Settings and people">${esc(me().name)}</button></header>`;
+const header = (title, sub = '') => `<header class="top"><div><h1>${esc(title)}</h1>${sub && `<p class="mute">${esc(sub)}</p>`}</div><button class="who" data-do="settings" aria-label="${NAMES[me().id]}, settings">${face(me().id, 'normal')}</button></header>`;
 
-const personForm = button => `<form id="person" class="stack">
-  <label>Your name<input name="name" maxlength="30" required autocomplete="given-name"></label>
-  <label>Weights in<select name="unit"><option value="kg">Kilograms (kg)</option><option value="lb">Pounds (lb)</option></select></label>
-  <button class="btn main wide">${button}</button></form>`;
-
-function welcome() {
+function whoAreYou() {
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  return `<h1 style="margin:8vh 0 8px">Swolemates</h1><p class="mute" style="margin-bottom:20px">Write down what you lift. Do a little more next time.</p>
-  ${installed ? '' : `<div class="card"><h2>Add it to your phone first</h2><p class="mute"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.<br><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen.<br>Then open it from the new icon so your workouts save there.</p></div>`}
-  <div class="card">${personForm('Start')}</div>
-  <button class="link" data-do="import">I have a backup file</button>`;
+  return `<h1 class="shout">WHO<br>R U?</h1><div class="pickme">${Object.entries(NAMES).map(([id, n]) => `<button data-do="i-am" data-id="${id}">${face(id, 'normal')}<b>${n}</b></button>`).join('')}</div>
+  ${Object.keys(faces).length ? '' : '<div class="card stack"><h2>These aren’t our real faces</h2><p class="mute">Add the private faces file once and it stays on this phone.</p><button class="btn main wide" data-do="add-faces">Add our faces</button></div>'}
+  ${installed ? '' : `<div class="card"><h2>Add it to your phone first</h2><p class="mute"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.<br><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen.<br>Then open it from the new icon so everything saves there.</p></div>`}
+  ${db.people.length ? '' : '<button class="btn wide" data-do="import">I have a backup file</button>'}`;
 }
 
 function home() {
   const p = me(), last = p.sessions.at(-1);
   const i = last ? p.routines.findIndex(r => r.name === last.name) : -1;
   const next = p.routines[(i + 1) % p.routines.length];
-  return header('Workout', last ? `Last time: ${last.name}, ${date(last.start)}` : 'Pick a routine to start your first one.') +
+  const days = last ? (Date.now() - last.start) / 864e5 : 0, kind = !last ? 'first' : days > 4 ? 'late' : 'hello';
+  const bubble = says(other(p.id), kind === 'late' ? 'stop' : 'happy', line(kind, p.id, (new Date().getDate() % 7) / 7));
+  return header('Workout', last ? `Last time: ${last.name}, ${date(last.start)}` : 'Pick a routine to start your first one.') + bubble +
     p.routines.map(r => `<section class="card"><div class="row"><h2>${esc(r.name)}</h2><button class="link" data-do="edit" data-id="${esc(r.id)}" aria-label="Edit ${esc(r.name)}">Edit</button></div>
     ${r === next && p.routines.length > 1 ? '<p class="mute">Up next</p>' : ''}
     <ul class="exlist">${r.items.map(x => `<li>${esc(ex(x.ex).name)}, ${plural(x.n, 'set')}</li>`).join('')}</ul>
@@ -134,7 +132,7 @@ function editor() {
 
 function progress() {
   const p = me(), ids = [...new Set(p.sessions.flatMap(s => s.items.map(i => i.ex)))];
-  if (!ids.length) return header('Progress') + '<div class="card"><h2>Nothing here yet</h2><p class="mute">Finish a workout and your best lifts will show up here.</p></div>';
+  if (!ids.length) return header('Progress') + says(other(p.id), 'stare', 'Nothing here yet. Finish a workout and your best lifts will show up.');
   if (!ids.includes(chartId)) chartId = ids[0];
   const e = ex(chartId), pts = past(chartId).reverse().map(i => ({ t: i.t, v: best(i.sets, e.type) }));
   const top = pts.reduce((a, b) => b.v > a.v ? b : a);
@@ -147,7 +145,7 @@ function progress() {
 
 function chart(pts, type) {
   pts = pts.slice(-20);
-  const W = 340, H = 180, L = 44, R = 14, T = 12, B = 28;
+  const W = 340, H = 180, L = 44, R = 14, T = 40, B = 28;
   const f = v => type === 'weight' ? +show(v) : v;
   const vals = pts.map(p => f(p.v)), min = Math.min(...vals), max = Math.max(...vals);
   const step = [0.5, 1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find(s => (max - min) / s <= 3) || 1000;
@@ -163,6 +161,7 @@ function chart(pts, type) {
     <text x="${L}" y="${H - 6}">${d(t0)}</text><text x="${W - R}" y="${H - 6}" text-anchor="end">${d(t1)}</text>
     <polyline class="ln" points="${pts.map((p, i) => `${x(p)},${y(vals[i])}`).join(' ')}"/>
     ${pts.map((p, i) => `<circle class="dot" cx="${x(p)}" cy="${y(vals[i])}" r="5"/>`).join('')}
+    <image href="${faceSrc(me().id, 'happy')}" x="${x(last) - 30}" y="${Math.max(0, y(vals.at(-1)) - 42)}" width="38" height="38"/>
     ${pts.map((p, i) => { const s = `${date(p.t)}: ${bestText(p.v, type)}`; return `<circle class="hit" cx="${x(p)}" cy="${y(vals[i])}" r="18" tabindex="0" role="img" aria-label="${esc(s)}" data-tip="${esc(s)}"/>`; }).join('')}</svg>
     <p class="mute" id="tip" role="status">${date(last.t)}: ${bestText(last.v, type)}. Tap a dot for that day.</p>`;
 }
@@ -171,19 +170,20 @@ function history() {
   const list = [...me().sessions].reverse();
   return header('History') + (list.length ? list.map(s => `<section class="card"><div class="row"><div><h2>${esc(s.name)}</h2><p class="mute">${date(s.start)}, ${Math.max(1, Math.round((s.end - s.start) / 60000))} min</p></div><button class="link" data-do="delete-session" data-id="${esc(s.id)}" aria-label="Delete ${esc(s.name)} from ${date(s.start)}">Delete</button></div>
     ${s.items.map(i => { const e = ex(i.ex); return `<p style="margin-top:10px"><b>${esc(e.name)}</b>${e.type === 'weight' ? ` <span class="mute">(${me().unit})</span>` : ''}<br><span class="mute">${i.sets.map(x => setText(x, e.type)).join(', ')}</span></p>`; }).join('')}</section>`).join('')
-    : '<div class="card"><h2>No workouts yet</h2><p class="mute">Finished workouts are listed here.</p></div>');
+    : says(other(me().id), 'stare', 'No workouts yet. Suspicious.'));
 }
 
 function settings() {
   const p = me();
   openDialog(`<div class="stack"><div class="row"><h2>Settings</h2><button class="link" data-do="close">Done</button></div>
-  <label>Who’s training?<select id="set-person">${db.people.map(x => `<option value="${esc(x.id)}" ${x === p ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
-  <button class="btn wide" data-do="add-person">Add another person</button>
+  <div class="row"><b>You’re ${NAMES[p.id]}</b><button class="btn" data-do="switch">I’m not ${NAMES[p.id]}</button></div>
   <label>Weights in<select id="set-unit"><option value="kg" ${p.unit === 'kg' ? 'selected' : ''}>Kilograms (kg)</option><option value="lb" ${p.unit === 'lb' ? 'selected' : ''}>Pounds (lb)</option></select></label>
   <label>Rest between sets<select id="set-rest">${[...new Set([30, 60, 90, 120, 180, p.rest])].sort((a, b) => a - b).map(s => `<option value="${s}" ${p.rest === s ? 'selected' : ''}>${s} seconds</option>`).join('')}</select></label>
-  <h3>Backup</h3><p class="mute">Workouts are saved only on this phone. Save a backup now and then so you can’t lose them. It includes everyone on this phone.</p>
+  <h3>Faces</h3><p class="mute">${Object.keys(faces).length ? 'Our faces are on this phone. They aren’t part of backups, so keep the faces file.' : 'Add the private faces file. It stays on this phone.'}</p>
+  <button class="btn wide" data-do="add-faces">${Object.keys(faces).length ? 'Replace our faces' : 'Add our faces'}</button>
+  <h3>Backup</h3><p class="mute">Workouts are saved only on this phone. Save a backup now and then so you can’t lose them. If you’re both on this phone, it includes you both.</p>
   <button class="btn wide" data-do="export">Save a backup file</button><button class="btn wide" data-do="import">Restore from a backup</button>
-  <button class="btn bad wide" data-do="delete-person">Delete ${esc(p.name)}’s data</button></div>`);
+  <button class="btn bad wide" data-do="delete-person">Delete ${NAMES[p.id]}’s data</button></div>`);
 }
 
 function picker(fn) {
@@ -229,7 +229,11 @@ function drawRest() {
     if (left > -10) { beep(); toast('Rest is over. Next set!'); }
     a.restEnd = 0; save(); letSleep(); box.hidden = true; return;
   }
-  if (box.hidden || !box.firstChild) box.innerHTML = '<span>Rest</span><b></b><button data-do="more-rest">+30 sec</button><button data-do="skip-rest">Skip</button>';
+  const phase = left <= 10 ? 'restEnd' : left <= me().rest / 2 ? 'restMid' : 'rest';
+  if (box.hidden || box.dataset.phase !== phase) {
+    box.dataset.phase = phase;
+    box.innerHTML = `${face(other(me().id), { rest: 'normal', restMid: 'stare', restEnd: 'stop' }[phase])}<div><b></b><span>${line(phase, me().id)}</span></div><button data-do="more-rest">+30 sec</button><button data-do="skip-rest">Skip</button>`;
+  }
   box.hidden = false;
   box.querySelector('b').textContent = `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`;
 }
@@ -254,10 +258,21 @@ function finish() {
     const prs = items.filter(i => { const old = past(i.ex), t = ex(i.ex).type; return old.length && best(i.sets, t) > Math.max(...old.map(o => best(o.sets, t))); });
     p.sessions.push({ ...a, items, end: Date.now(), restEnd: 0 });
     p.active = null; tab = 'history'; letSleep(); save(); render(); scrollTo(0, 0);
-    toast(prs.length ? `New personal best: ${[...new Set(prs.map(i => ex(i.ex).name))].join(', ')}!` : 'Workout saved. Nice work!');
+    const names = [...new Set(prs.map(i => esc(ex(i.ex).name)))].join(', ');
+    openDialog(`<div class="stack party"><div class="duo">${face(p.id, 'happy')}${face(other(p.id), 'happy')}</div>
+      <h2 class="shout">${prs.length ? line('pr', p.id) : 'WORKOUT DONE'}</h2>${prs.length ? `<p><b>New personal best:</b> ${names}</p>` : ''}
+      <p>${line('done', p.id)}</p><button class="btn main wide" data-do="close">Swole</button></div>`);
+    if (prs.length) faceRain(p.id);
   };
   const left = a.items.flatMap(i => i.sets).filter(s => !s.done).length;
   left ? ask('Finish now?', `${plural(left, 'set')} not ticked off. Only ticked sets are saved.`, 'Finish workout', done) : done();
+}
+
+function pickFile(use, wrong) {
+  const f = document.createElement('input');
+  f.type = 'file'; f.accept = '.json,application/json';
+  f.onchange = async () => { try { use(await f.files[0].text()); } catch { toast(wrong); } };
+  f.click();
 }
 
 const actions = {
@@ -279,6 +294,7 @@ const actions = {
       const next = it.sets[+d.j + 1]; // carry the weight down to an empty next set
       if (next && next.w === '') next.w = s.w;
       startRest();
+      if (it.sets.every(x => x.done)) peek(other(me().id), 'happy', line('peek', me().id));
     }
     save(); render();
     $(`[data-do=tick][data-i="${d.i}"][data-j="${d.j}"]`)?.focus({ preventScroll: true });
@@ -292,8 +308,8 @@ const actions = {
   'add-ex': () => picker(id => { draft ? draft.items.push(blankItem(id)) : me().active.items.push(newItem(blankItem(id))); }),
   pick: d => { closeDialog(); onPick(d.id); if (!draft) save(); render(); },
   finish,
-  discard: () => ask('Discard this workout?', 'Nothing from it will be saved.', 'Discard', () => { me().active = null; letSleep(); save(); render(); }),
-  'more-rest': () => { me().active.restEnd += 30000; save(); drawRest(); },
+  discard: () => ask('Discard this workout?', 'Nothing from it will be saved.', 'Discard', () => { me().active = null; letSleep(); save(); render(); peek(me().id, 'pain', 'We don’t talk about this one.'); }),
+  'more-rest': () => { me().active.restEnd += 30000; save(); drawRest(); toast(line('more', me().id)); },
   'skip-rest': () => { me().active.restEnd = 0; letSleep(); save(); drawRest(); },
   edit: d => { draft = d.id ? structuredClone(me().routines.find(r => r.id === d.id)) : { id: '', name: '', items: [] }; render(); scrollTo(0, 0); },
   'cancel-edit': () => { draft = null; render(); },
@@ -310,9 +326,23 @@ const actions = {
   },
   'delete-routine': () => ask('Delete this routine?', 'Workouts you’ve already done stay in your history.', 'Delete', () => { me().routines = me().routines.filter(r => r.id !== draft.id); draft = null; save(); render(); }),
   'delete-session': d => ask('Delete this workout?', 'This can’t be undone.', 'Delete', () => { me().sessions = me().sessions.filter(s => s.id !== d.id); save(); render(); }),
-  'add-person': () => openDialog(`<div class="stack"><div class="row"><h2>Add a person</h2><button class="link" data-do="close">Cancel</button></div>${personForm('Add')}</div>`),
-  'delete-person': () => ask(`Delete ${me().name}’s data?`, 'All their workouts and routines will be gone. This can’t be undone.', 'Delete everything', () => {
-    db.people = db.people.filter(p => p.id !== db.current); db.current = db.people[0]?.id ?? null; draft = null; tab = 'workout'; letSleep(); save(); render();
+  'i-am': d => {
+    if (!db.people.some(p => p.id === d.id)) db.people.push({ id: d.id, unit: 'lb', rest: 90, custom: [], sessions: [], active: null,
+      routines: STARTER_ROUTINES.map(([n, items]) => ({ id: uid(), name: n, items: items.map(([id, sets, lo, hi]) => ({ ex: id, n: sets, lo, hi })) })) });
+    db.current = d.id; tab = 'workout';
+    navigator.storage?.persist?.().catch(() => {});
+    save(); render(); scrollTo(0, 0);
+  },
+  switch: () => { closeDialog(); letSleep(); db.current = null; draft = null; save(); render(); scrollTo(0, 0); },
+  'add-faces': () => pickFile(text => {
+    const f = cleanFaces(JSON.parse(text));
+    try { localStorage.setItem(FACES_KEY, JSON.stringify({ faces: f })); } catch { return toast('Not enough space to save the faces.'); }
+    faces = f; $('#rest').hidden = true;
+    if ($('#dialog').open) closeDialog();
+    render(); toast('There we are. Gorgeous.');
+  }, 'That isn’t the Swolemates faces file.'),
+  'delete-person': () => ask(`Delete ${NAMES[me().id]}’s data?`, 'All their workouts and routines will be gone. This can’t be undone.', 'Delete everything', () => {
+    db.people = db.people.filter(p => p.id !== db.current); db.current = null; draft = null; tab = 'workout'; letSleep(); save(); render();
   }),
   export: async () => {
     const name = `swolemates-backup-${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify(db);
@@ -324,19 +354,13 @@ const actions = {
     a.href = URL.createObjectURL(file); a.download = name; a.click();
     setTimeout(() => URL.revokeObjectURL(a.href), 10000);
   },
-  import: () => {
-    const f = document.createElement('input');
-    f.type = 'file'; f.accept = '.json,application/json';
-    f.onchange = async () => {
-      let data;
-      try { data = clean(JSON.parse(await f.files[0].text())); if (!data.people.length) throw 0; }
-      catch { return toast('That isn’t a Swolemates backup file.'); }
-      const go = () => { letSleep(); db = data; draft = null; tab = 'workout'; save(); render(); toast('Backup restored.'); };
-      if (!db.people.length) return go();
-      ask('Replace everything on this phone?', `The backup has data for ${data.people.map(p => p.name).join(', ')}. It replaces all workouts saved here now.`, 'Replace', go);
-    };
-    f.click();
-  },
+  import: () => pickFile(text => {
+    const data = clean(JSON.parse(text));
+    if (!data.people.length) throw new Error('empty');
+    const go = () => { letSleep(); db = data; draft = null; tab = 'workout'; save(); render(); toast('Backup restored.'); };
+    if (!db.people.length) return go();
+    ask('Replace everything on this phone?', `The backup has data for ${data.people.map(p => NAMES[p.id]).join(', ')}. It replaces all workouts saved here now.`, 'Replace', go);
+  }, 'That isn’t a Swolemates backup file.'),
 };
 
 document.addEventListener('click', e => {
@@ -366,8 +390,7 @@ document.addEventListener('focusin', e => { if (e.target.dataset?.set) e.target.
 document.addEventListener('change', e => {
   const t = e.target;
   if (t.id === 'chart-ex') { chartId = t.value; return render(); }
-  if (t.id === 'set-person') { db.current = t.value; draft = null; letSleep(); }
-  else if (t.id === 'set-unit') me().unit = t.value;
+  if (t.id === 'set-unit') me().unit = t.value;
   else if (t.id === 'set-rest') me().rest = +t.value;
   else return;
   save(); render(); settings();
@@ -377,14 +400,7 @@ document.addEventListener('submit', e => {
   e.preventDefault();
   const f = Object.fromEntries(new FormData(e.target)), name = f.name.trim();
   if (!name) return toast('Type a name first.');
-  if (e.target.id === 'person') {
-    const p = { id: uid(), name, unit: f.unit, rest: 90, custom: [], sessions: [], active: null,
-      routines: STARTER_ROUTINES.map(([n, items]) => ({ id: uid(), name: n, items: items.map(([id, sets, lo, hi]) => ({ ex: id, n: sets, lo, hi })) })) };
-    db.people.push(p); db.current = p.id; tab = 'workout'; draft = null;
-    navigator.storage?.persist?.().catch(() => {});
-    if ($('#dialog').open) closeDialog();
-    save(); render(); scrollTo(0, 0);
-  } else if (e.target.id === 'custom') {
+  if (e.target.id === 'custom') {
     const c = { id: uid(), name, group: 'Your own', type: f.type, tip: '' };
     me().custom.push(c); save(); actions.pick({ id: c.id });
   }
