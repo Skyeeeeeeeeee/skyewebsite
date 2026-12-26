@@ -1,4 +1,4 @@
-# Newbie Gains
+# Swolemates
 
 A simple gym tracker for beginners. It's a web app you add to your phone's home screen, and it works offline.
 

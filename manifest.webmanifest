@@ -1,7 +1,7 @@
 {
-  "name": "Newbie Gains",
-  "short_name": "Newbie Gains",
-  "description": "A simple gym tracker for people who are just starting out.",
+  "name": "Swolemates",
+  "short_name": "Swolemates",
+  "description": "A simple gym tracker for you and your gym partner.",
   "id": "./",
   "start_url": "./",
   "scope": "./",

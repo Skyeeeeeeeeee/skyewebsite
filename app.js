@@ -1,5 +1,5 @@
 'use strict';
-const KEY = 'newbie-gains';
+const KEY = 'swolemates';
 const LB = 0.45359237; // weights are always stored in kg and shown in each person's unit
 const $ = s => document.querySelector(s);
 const esc = s => String(s).replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
@@ -84,7 +84,7 @@ const personForm = button => `<form id="person" class="stack">
 
 function welcome() {
   const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
-  return `<h1 style="margin:8vh 0 8px">Newbie Gains</h1><p class="mute" style="margin-bottom:20px">Write down what you lift. Do a little more next time.</p>
+  return `<h1 style="margin:8vh 0 8px">Swolemates</h1><p class="mute" style="margin-bottom:20px">Write down what you lift. Do a little more next time.</p>
   ${installed ? '' : `<div class="card"><h2>Add it to your phone first</h2><p class="mute"><b>iPhone:</b> in Safari, tap Share, then Add to Home Screen.<br><b>Android:</b> in Chrome, tap the ⋮ menu, then Add to Home screen.<br>Then open it from the new icon so your workouts save there.</p></div>`}
   <div class="card">${personForm('Start')}</div>
   <button class="link" data-do="import">I have a backup file</button>`;
@@ -315,7 +315,7 @@ const actions = {
     db.people = db.people.filter(p => p.id !== db.current); db.current = db.people[0]?.id ?? null; draft = null; tab = 'workout'; letSleep(); save(); render();
   }),
   export: async () => {
-    const name = `newbie-gains-backup-${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify(db);
+    const name = `swolemates-backup-${new Date().toISOString().slice(0, 10)}.json`, text = JSON.stringify(db);
     const file = new File([text], name, { type: 'application/json' });
     if (navigator.canShare?.({ files: [file] })) {
       try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
@@ -330,7 +330,7 @@ const actions = {
     f.onchange = async () => {
       let data;
       try { data = clean(JSON.parse(await f.files[0].text())); if (!data.people.length) throw 0; }
-      catch { return toast('That isn’t a Newbie Gains backup file.'); }
+      catch { return toast('That isn’t a Swolemates backup file.'); }
       const go = () => { letSleep(); db = data; draft = null; tab = 'workout'; save(); render(); toast('Backup restored.'); };
       if (!db.people.length) return go();
       ask('Replace everything on this phone?', `The backup has data for ${data.people.map(p => p.name).join(', ')}. It replaces all workouts saved here now.`, 'Replace', go);
