@@ -77,7 +77,9 @@ svg .hit{fill:transparent;cursor:pointer}
 .party{text-align:center}.party .shout{color:var(--accent);font-size:2.1rem;letter-spacing:-.04em}
 .duo{display:flex;justify-content:center}.duo .face{width:44%;aspect-ratio:1;animation:bop .5s infinite alternate}
 .duo .face+.face{margin-left:-4%;animation-delay:.25s}
-#peek{position:fixed;right:0;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;pointer-events:none;animation:peek 2.4s both}
+#peek{position:fixed;right:0;bottom:calc(150px + env(safe-area-inset-bottom));display:flex;align-items:center;gap:6px;pointer-events:none;animation:peek 3s both;max-width:min(94vw,440px)}
+#peek.left{right:auto;left:0;flex-direction:row-reverse;--from:-110%}
+#peek.left .face{margin:0 -4px 0 -14px;transform:rotate(12deg)}
 #peek .face{width:130px;height:130px;margin-right:-14px;transform:rotate(-14deg)}
 #peek p{background:var(--ink);color:var(--bg);font-weight:800;padding:10px 14px;border-radius:14px}
 .rain{position:fixed;inset:0;width:100%;height:100%;margin:0;padding:0;border:0;background:none;overflow:hidden;pointer-events:none}
@@ -85,7 +87,7 @@ svg .hit{fill:transparent;cursor:pointer}
 @keyframes fall{to{transform:translateY(calc(100vh + 230px)) rotate(var(--spin))}}
 @keyframes bop{from{transform:rotate(-7deg)}to{transform:translateY(-8px) rotate(7deg)}}
 @keyframes shake{25%{transform:rotate(-7deg)}75%{transform:rotate(7deg)}}
-@keyframes peek{0%,100%{transform:translateX(110%)}15%,85%{transform:none}}
+@keyframes peek{0%,100%{transform:translateX(var(--from,110%))}15%,85%{transform:none}}
 .introh{font-size:2.9rem;color:var(--accent);margin:4px 0 20px}
 .days{display:grid;grid-template-columns:repeat(7,1fr);gap:5px}
 .days button{min-height:52px;border-radius:12px;background:var(--field);font-weight:700;font-size:.85rem;padding:0}
@@ -104,4 +106,5 @@ svg .hit{fill:transparent;cursor:pointer}
 .qa{padding-block:6px}.qa details{margin:0;padding:6px 0}.qa details+details{border-top:1px solid var(--line)}.qa summary{font-size:1rem;color:var(--ink)}.qa p{padding-bottom:8px;color:var(--mute)}
 ol{margin:0;padding-left:22px}li+li{margin-top:4px}
 #tabs button{font-size:.92rem;padding:0 4px}
+.party .says{text-align:left;margin:4px 0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}

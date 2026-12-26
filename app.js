@@ -299,7 +299,7 @@ function drawRest() {
   const left = Math.ceil((a.restEnd - Date.now()) / 1000);
   if (left <= 0) {
     // Stay quiet if the rest ended long ago, e.g. the app was closed.
-    if (left > -10) { beep(); toast('Rest is over. Next set!'); }
+    if (left > -10) { beep(); toast('Rest is over. Next set!'); phoenix('restOver'); }
     a.restEnd = 0; save(); letSleep(); box.hidden = true; return;
   }
   const phase = left <= 10 ? 'restEnd' : left <= me().rest / 2 ? 'restMid' : 'rest';
@@ -336,7 +336,7 @@ function finish() {
       <h2 class="shout">${prs.length ? line('pr', p.id) : 'WORKOUT DONE'}</h2>${prs.length ? `<p><b>New personal best:</b> ${names}</p>` : ''}
       <p class="streak">${run} workout streak</p>
       ${ups.length ? `<p><b>Going up next time:</b> ${ups.map(([i, x]) => `${esc(ex(i.ex).name)} to ${bestText(x.w, 'weight')}`).join(', ')}</p>` : ''}
-      <p>${line('done', p.id)}</p><button class="btn main wide" data-do="close">Swole</button></div>`);
+      <p>${line('done', p.id)}</p>${says('phoenix', 'normal', phoenixLine('done'))}<button class="btn main wide" data-do="close">Swole</button></div>`);
     if (prs.length || [3, 10, 25, 50, 100].includes(run)) faceRain(p.id);
   };
   const left = a.items.flatMap(i => i.sets).filter(s => !s.done).length + a.items.filter(i => i.find).length;
@@ -385,6 +385,7 @@ const actions = {
     if (it.find.w === '') return toast('Type the weight you used first.');
     tryWeight(it, d.id); startRest(); save(); render();
     if (it.found != null) peek(other(me().id), 'happy', `${bestText(it.found, 'weight')}. That’s your number!`);
+    else if (d.id === 'hard') phoenix('hard');
   },
   'found-max': d => {
     const v = Math.round(+$('#max-' + d.i).value);
@@ -398,7 +399,7 @@ const actions = {
   start: d => {
     const r = me().routines.find(x => x.id === d.id);
     me().active = { id: uid(), name: r.name, start: Date.now(), end: 0, restEnd: 0, items: r.items.map(newItem) };
-    save(); render(); scrollTo(0, 0);
+    save(); render(); scrollTo(0, 0); phoenix('start');
   },
   tick: d => {
     const it = me().active.items[d.i], s = it.sets[d.j];
@@ -410,7 +411,7 @@ const actions = {
       const next = it.sets[+d.j + 1]; // carry the weight down to an empty next set
       if (next && next.w === '') next.w = s.w;
       startRest();
-      if (it.sets.every(x => x.done)) peek(other(me().id), 'happy', line('peek', me().id));
+      if (it.sets.every(x => x.done)) Math.random() < .5 ? phoenix('peek') : peek(other(me().id), 'happy', line('peek', me().id));
     }
     save(); render();
     $(`[data-do=tick][data-i="${d.i}"][data-j="${d.j}"]`)?.focus({ preventScroll: true });
@@ -425,7 +426,7 @@ const actions = {
   pick: d => { closeDialog(); onPick(d.id); if (!draft) save(); render(); },
   finish,
   discard: () => ask('Discard this workout?', 'Nothing from it will be saved.', 'Discard', () => { me().active = null; letSleep(); save(); render(); peek(me().id, 'pain', 'We don’t talk about this one.'); }),
-  'more-rest': () => { me().active.restEnd += 30000; save(); drawRest(); toast(line('more', me().id)); },
+  'more-rest': () => { me().active.restEnd += 30000; save(); drawRest(); Math.random() < .5 ? phoenix('more') : toast(line('more', me().id)); },
   'skip-rest': () => { me().active.restEnd = 0; letSleep(); save(); drawRest(); },
   edit: d => { draft = d.id ? structuredClone(me().routines.find(r => r.id === d.id)) : { id: '', name: '', items: [] }; render(); scrollTo(0, 0); },
   'cancel-edit': () => { draft = null; render(); },
