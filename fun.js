@@ -27,11 +27,11 @@ const LINES = {
 // https://wiki.playvalorant.com/en-us/Phoenix/Quotes (Riot Games). Don't make any up!
 const PHOENIX = {
   start: ['Let’s make this quick bro, I got things to do.', 'Yes, yes, it’s me, autographs if we survive, yeah?', 'Keep a healthy distance! I burn hot!', 'You want me serious? You got it!', 'Let’s go!'],
-  peek: ['Keep it hot!', 'I got you, bruv!', 'That was easy!', 'Y’all better keep up!', 'Hey that’s not bad.'],
+  peek: ['Keep it hot!', 'I got you, bruv!', 'That was easy!', 'Y’all better keep up!', 'Hey that’s not bad.', 'Oh, okay! We back in it now!'],
   more: ['Look, don’t start restin’. There’s still work to do.'],
   restOver: ['I’m twitchy here, let’s go already.', 'Look, don’t start restin’. There’s still work to do.', 'Let’s go!'],
   hard: ['Knock me down, I’ll get right back up.', 'Let’s turn this around, squad!'],
-  done: ['And that’s how it gets done!', 'Oh man I was just getting warmed up!', 'Feels good to stretch my wings.', 'That was easy!', 'Okay I’m feelin’ good about that.'],
+  done: ['And that’s how it gets done!', 'Oh man I was just getting warmed up!', 'Feels good to stretch my wings.', 'That was easy!', 'Okay I’m feelin’ good about that.', 'Oh, okay! We back in it now!'],
 };
 let lastLine;
 function phoenixLine(kind) {
